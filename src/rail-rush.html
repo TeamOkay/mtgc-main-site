@@ -509,7 +509,7 @@ function shareText(full){const g=cur(),r=g.result||{},ti=g.teamInfo||{},{st,lc}=
  const date=g.endedAt?new Date(g.endedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'',map=g.mapName||(CITY[g.city]||{}).name||'';
  const L=['\u{1F687} Rail Rush'+(map?' \u00B7 '+map:'')+(date?' \u00B7 '+date:'')];
  for(const k of rk){const lead=draw?cmp(k,top)===0:k===top;
-  L.push((lead?(draw?'\u{1F91D} ':'\u{1F3C6} '):'   ')+nm(k)+(k===myT?' \u2B50':'')+' '+n(k).stations+' station'+(n(k).stations===1?'':'s')+' \u00B7 \u{1F4B0} '+n(k).balance);
+  L.push((lead?(draw?'\u{1F91D} ':'\u{1F3C6} '):'   ')+nm(k)+(k===myT?' \u2B50':'')+': '+n(k).stations+' station'+(n(k).stations===1?'':'s')+' \u00B7 \u{1F4B0} '+n(k).balance);
   if(full&&st[k])L.push('   \u2705 '+st[k].done+'/'+st[k].tried+' \u00B7 \u{1FA99} '+st[k].earned+' earned')}
  L.push('\u{1F504} '+lc+' lead change'+(lc===1?'':'s'));
  /* tiebreakers only when they decided the winner */
