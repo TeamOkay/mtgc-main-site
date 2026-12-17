@@ -492,12 +492,48 @@ $('ends').onclick=()=>{if(!S.db||!S.gid||!S.host||RO())return;const mode=$('ends
  else if(mode==='time'){const t=$('endat').value?new Date($('endat').value).getTime():NaN;if(!(t>Date.now())){msg.textContent='Pick a date and time in the future.';return}upd.endAt=t}
  S.db.doc('games/'+S.gid).update(upd).then(()=>{endDirty=false;msg.textContent=mode?'Saved.':'Saved: you end the game yourself.';endUI()}).catch(e=>{console.error(e);msg.textContent='Could not save.'})};
 $('pon').onchange=()=>{if(!S.db||!S.gid||!S.host||RO()||S.board.started){endUI();return}S.db.doc('games/'+S.gid).update({pinkOn:$('pon').checked}).catch(e=>console.error(e))};
+/* ---- share results (text) ---- */
+function resultStats(){const b=S.board,st={};b.act.forEach(k=>st[k]={done:0,tried:0,earned:0});let lc=0;
+ for(const x of b.log){const t=st[x.team];
+  if(x.type==='complete'&&t){t.done++;t.tried++;t.earned+=x.gain||0}
+  else if(x.type==='fail'&&t)t.tried++;
+  else if(x.type==='pinkdone'&&t)t.earned+=x.gain||0;
+  /* a lead change: a station's leader is replaced by the other team */
+  else if(x.type==='spend'&&x.from&&x.from.t&&x.to&&x.to.t&&x.from.t!==x.to.t)lc++}
+ return{st,lc}}
+function shareUrl(){try{const L=window.parent.location;return L.origin+L.pathname+'#game='+S.gid}catch(e){return ''}}
+function shareText(full){const g=cur(),r=g.result||{},ti=g.teamInfo||{},{st,lc}=resultStats(),tk=Object.keys(ti).length?Object.keys(ti):S.board.act;
+ const nm=k=>(ti[k]&&ti[k].name)||DEF[k].name,me=S.players[S.me],myT=me&&tk.includes(me.team)?me.team:null;
+ const n=k=>r[k]||{stations:0,coins:0,balance:0},cmp=(x,y)=>n(y).stations-n(x).stations||n(y).coins-n(x).coins||n(y).balance-n(x).balance;
+ const rk=tk.slice().sort(cmp),draw=r.winner==='draw',top=rk[0];
+ const date=g.endedAt?new Date(g.endedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'',map=g.mapName||(CITY[g.city]||{}).name||'';
+ const L=['\u{1F687} Rail Rush'+(map?' \u00B7 '+map:'')+(date?' \u00B7 '+date:'')];
+ for(const k of rk){const lead=draw?cmp(k,top)===0:k===top;
+  L.push((lead?(draw?'\u{1F91D} ':'\u{1F3C6} '):'   ')+nm(k)+(k===myT?' \u2B50':'')+' '+n(k).stations+' station'+(n(k).stations===1?'':'s')+' \u00B7 \u{1F4B0} '+n(k).balance);
+  if(full&&st[k])L.push('   \u2705 '+st[k].done+'/'+st[k].tried+' \u00B7 \u{1FA99} '+st[k].earned+' earned')}
+ L.push('\u{1F504} '+lc+' lead change'+(lc===1?'':'s'));
+ /* tiebreakers only when they decided the winner */
+ if(!draw&&rk.length>1&&n(rk[1]).stations===n(top).stations){
+  if(n(rk[1]).coins!==n(top).coins)L.push('\u2696\uFE0F Level on stations; won on coins held on stations ('+n(top).coins+' to '+n(rk[1]).coins+')');
+  else L.push('\u2696\uFE0F Level on stations and coins; won on coins left ('+n(top).balance+' to '+n(rk[1]).balance+')')}
+ if(g.endReason==='inactive')L.push('\u23F1 Ended after 7 days of inactivity');else if(g.endedAuto)L.push('\u23F1 Ended by the time limit');
+ const u=full?shareUrl():'';if(u)L.push('','\u{1F517} '+u);
+ return L.join('\n')}
+function shareUI(){const el=$('shp');if(!el)return;
+ if(!S.shareOpen){el.classList.add('hide');el.innerHTML='';return}
+ el.classList.remove('hide');
+ el.innerHTML='<div class="row"><label><input type="radio" name="shf" value="0"'+(S.shareFull?'':' checked')+'> Short</label><label><input type="radio" name="shf" value="1"'+(S.shareFull?' checked':'')+'> Full</label></div><textarea id="sht" readonly rows="'+(S.shareFull?10:5)+'" style="width:100%;font:inherit"></textarea><div class="row"><button id="shc">Copy</button>'+(navigator.share?'<button id="shs">Share\u2026</button>':'')+'<span class="mu" id="shm"></span></div>';
+ const t=$('sht');t.value=shareText(S.shareFull);
+ el.querySelectorAll('[name=shf]').forEach(i=>i.onchange=()=>{S.shareFull=i.value==='1';shareUI()});
+ $('shc').onclick=async()=>{const m=$('shm');try{await navigator.clipboard.writeText(t.value);m.textContent='Copied.'}catch(e){t.focus();t.select();try{m.textContent=document.execCommand('copy')?'Copied.':'Select the text and copy it.'}catch(e2){m.textContent='Select the text and copy it.'}}};
+ if($('shs'))$('shs').onclick=()=>navigator.share({text:t.value}).catch(()=>{})}
 function renderRO(){const g=cur(),b=$('rob');if(!g||g.status!=='ended'){b.classList.add('hide');b.innerHTML='';return}
  const ps=g.participants||[],ti=g.teamInfo||{},r=g.result||{};if(!S.pov||!ps.includes(S.pov))S.pov=ps.includes(S.me)?S.me:(ps[0]||null);
  const w=g.endReason==='inactive'?'ended after 7 days of inactivity':r.winner&&r.winner!=='draw'?((ti[r.winner]&&ti[r.winner].name)||DEF[r.winner].name)+' won':'Draw';
  b.classList.remove('hide');
- b.innerHTML='<b>\u{1F3C1} Game ended</b> &middot; '+esc(w)+' <span class="mu">&mdash; read-only</span><div class="row" style="margin-top:6px"><span class="mu">View as</span><select id="pv" style="flex:1;width:auto">'+ps.map(u=>{const p=S.players[u]||{};return '<option value="'+esc(u)+'"'+(u===S.pov?' selected':'')+'>'+esc((p.name||(u===g.createdBy?'Host':'Player'))+(p.team?' ('+TC(p.team).name+')':'')+(u===S.me?' — you':''))+'</option>'}).join('')+'</select></div>';
- $('pv').onchange=()=>{S.pov=$('pv').value;renderPop();renderTeams();renderChal();renderLog();renderRO()}}
+ b.innerHTML='<b>\u{1F3C1} Game ended</b> &middot; '+esc(w)+' <span class="mu">&mdash; read-only</span><div class="row" style="margin-top:6px"><span class="mu">View as</span><select id="pv" style="flex:1;width:auto">'+ps.map(u=>{const p=S.players[u]||{};return '<option value="'+esc(u)+'"'+(u===S.pov?' selected':'')+'>'+esc((p.name||(u===g.createdBy?'Host':'Player'))+(p.team?' ('+TC(p.team).name+')':'')+(u===S.me?' — you':''))+'</option>'}).join('')+'</select></div><div class="row" style="margin-top:6px"><button id="shr">'+(S.shareOpen?'Hide share text':'Share results')+'</button></div><div id="shp" class="hide" style="margin-top:6px"></div>';
+ $('pv').onchange=()=>{S.pov=$('pv').value;renderPop();renderTeams();renderChal();renderLog();renderRO()};
+ $('shr').onclick=()=>{S.shareOpen=!S.shareOpen;renderRO()};shareUI()}
 function onGame(){if(!S.gid||$('v-game').classList.contains('hide')||!cur())return;const k=gkey();if(k===S.gk)return;S.gk=k;
  nav();recompute();paint();renderPop();renderTeams();renderChal();renderLog();renderLob();form();renderHost();importUI();renderRO();renderMapCard();ensureSpawns()}
 /* ---- map choice ---- */
