@@ -493,13 +493,16 @@ $('ends').onclick=()=>{if(!S.db||!S.gid||!S.host||RO())return;const mode=$('ends
  S.db.doc('games/'+S.gid).update(upd).then(()=>{endDirty=false;msg.textContent=mode?'Saved.':'Saved: you end the game yourself.';endUI()}).catch(e=>{console.error(e);msg.textContent='Could not save.'})};
 $('pon').onchange=()=>{if(!S.db||!S.gid||!S.host||RO()||S.board.started){endUI();return}S.db.doc('games/'+S.gid).update({pinkOn:$('pon').checked}).catch(e=>console.error(e))};
 /* ---- share results (text) ---- */
-function resultStats(){const b=S.board,st={};b.act.forEach(k=>st[k]={done:0,tried:0,earned:0});let lc=0;
- for(const x of b.log){const t=st[x.team];
+function resultStats(log0,res0){const b=S.board,st={};b.act.forEach(k=>st[k]={done:0,tried:0,earned:0});let lc=0,ldr=null;
+ for(const x of (log0||b.log)){const t=st[x.team];
   if(x.type==='complete'&&t){t.done++;t.tried++;t.earned+=x.gain||0}
   else if(x.type==='fail'&&t)t.tried++;
   else if(x.type==='pinkdone'&&t)t.earned+=x.gain||0;
-  /* a lead change: a station's leader is replaced by the other team */
-  else if(x.type==='spend'&&x.from&&x.from.t&&x.to&&x.to.t&&x.from.t!==x.to.t)lc++}
+  /* lead change: the team ahead on stations changes. The first lead counts; a tie keeps the last leader, so A>tie>A is nothing and A>tie>B is one */
+  else if(x.type==='spend'&&x.sc){const v=Object.keys(x.sc).map(k=>[k,x.sc[k]]).sort((p,q)=>q[1]-p[1]);
+   if(v.length&&v[0][1]>0&&(v.length<2||v[0][1]>v[1][1])&&v[0][0]!==ldr){ldr=v[0][0];lc++}}}
+ /* ending level on stations: the tiebreaker (the recorded winner) decides whether the lead changed hands at the end */
+ const w=(res0||(cur()||{}).result||{}).winner;if(ldr&&w&&w!=='draw'&&w!==ldr)lc++;
  return{st,lc}}
 function shareUrl(){try{const L=window.parent.location;return L.origin+L.pathname+'#game='+S.gid}catch(e){return ''}}
 function shareText(full){const g=cur(),r=g.result||{},ti=g.teamInfo||{},{st,lc}=resultStats(),tk=Object.keys(ti).length?Object.keys(ti):S.board.act;
