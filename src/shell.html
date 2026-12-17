@@ -164,6 +164,8 @@ button.game:hover{border-color:var(--mute)}
     var n = parseInt(m[1], 16);
     return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 150 ? "#111" : "#fff";
   }
+  /* Ticket to Ride is hidden from everyone except admins for now */
+  function showType(id) { return id !== "ticket-to-ride" || !!data.admin; }
   function typeOf(id) { return TYPES.filter(function (t) { return t.id === id; })[0]; }
   function bullet(t, small) {
     return '<span class="bullet' + (small ? " sm" : "") + '" aria-hidden="true" style="background:' + esc(t.color) + ";color:" + textOn(t.color) + '">' + esc(t.bullet) + "</span>";
@@ -336,7 +338,7 @@ button.game:hover{border-color:var(--mute)}
   }
 
   function renderStart() {
-    $("typelist").innerHTML = TYPES.map(function (t) {
+    $("typelist").innerHTML = TYPES.filter(function (t) { return showType(t.id); }).map(function (t) {
       return '<button class="game" type="button" data-t="' + esc(t.id) + '">' + bullet(t) +
         "<span><strong>" + esc(t.name) + '</strong><span class="sub">' + esc(t.tag) + '</span><span class="meta">' + esc(t.meta) + "</span></span>" +
         '<span class="chev" aria-hidden="true">›</span></button>';
@@ -349,7 +351,7 @@ button.game:hover{border-color:var(--mute)}
     var el = $("ongoinglist");
     if (data.state === "loading") { el.innerHTML = '<p class="note">Loading games…</p>'; return; }
     if (data.state === "out") { signedOut(el); return; }
-    var list = data.games.filter(function (g) { return g.status === "active" && typeOf(g.type); })
+    var list = data.games.filter(function (g) { return g.status === "active" && typeOf(g.type) && showType(g.type); })
       .sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
     if (!list.length) { el.innerHTML = '<p class="note" style="margin-top:0">No games are running. Start one from the home screen.</p>'; return; }
     el.innerHTML = '<div class="stack">' + list.map(function (g) {
@@ -476,7 +478,7 @@ button.game:hover{border-color:var(--mute)}
     if (data.state === "loading") { el.innerHTML = '<p class="note">Loading games…</p>'; return; }
     if (data.state === "out") { signedOut(el); return; }
     var list = data.games.filter(function (g) {
-      if (!(g.status === "ended" && typeOf(g.type)) || data.hides[g.id + "__" + data.me]) return false;
+      if (!(g.status === "ended" && typeOf(g.type) && showType(g.type)) || data.hides[g.id + "__" + data.me]) return false;
       if ((g.participants || []).indexOf(data.me) >= 0) return true;
       checkMine(g);
       return data.mine[g.id] === true;
@@ -588,6 +590,8 @@ button.game:hover{border-color:var(--mute)}
   async function openSharedGame(id) {
     var g = await loadGame(id);
     if (!g) { await notice("Game not found", "That game no longer exists."); return; }
+    await data.adminP;
+    if (!showType(g.type)) { await notice("Game not found", "That game no longer exists."); return; }
     if (g.status !== "ended") { await notice("Still being played", "This game has not ended yet. The results link works once it is over."); return; }
     openFrame(g);
   }
@@ -599,6 +603,8 @@ button.game:hover{border-color:var(--mute)}
   async function enterGame(id) {
     var g = await loadGame(id);
     if (!g) { await notice("Game not found", "That game no longer exists."); return; }
+    await data.adminP;
+    if (!showType(g.type)) { await notice("Game not found", "That game no longer exists."); return; }
     if (!(await mayEnter(g))) return;
     openFrame(g);
   }
@@ -679,7 +685,7 @@ button.game:hover{border-color:var(--mute)}
       db = d;
       data.me = await user.id();
       /* admin check: admins/{uid} exists (rules let each account read only its own entry) */
-      data.adminP = db.doc("admins/" + data.me).get().then(function (x) { data.admin = !!x.exists; $("go-admin").hidden = !data.admin; }, function () { data.admin = false; });
+      data.adminP = db.doc("admins/" + data.me).get().then(function (x) { data.admin = !!x.exists; $("go-admin").hidden = !data.admin; renderStart(); renderOngoing(); renderPast(); }, function () { data.admin = false; });
       data.state = "in";
       renderOngoing(); renderPast();
       if (gameFromHash()) openSharedGame(gameFromHash());
