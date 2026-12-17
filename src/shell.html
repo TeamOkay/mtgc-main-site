@@ -40,6 +40,8 @@ button{cursor:pointer}
 .crumb{margin-left:auto;font-size:14px;color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 #views{flex:1;min-height:0;overflow:auto}
+.rules{line-height:1.55}.rules h2{font-size:1.25rem;margin:26px 0 6px}.rules p,.rules ul,.rules ol{margin:8px 0}.rules li{margin:4px 0}.rules .tw{overflow-x:auto;margin:10px 0}.rules table{border-collapse:collapse;font-size:.9rem;min-width:100%}.rules th,.rules td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}.rules th{background:var(--panel)}
+.rules-back{border:1px solid var(--line);background:none;border-radius:6px;padding:6px 10px;font-size:14px;color:var(--mute);margin-bottom:18px}
 .view{max-width:560px;margin-inline:auto;padding:36px 16px 64px}
 h1{font:800 clamp(2.8rem,11vw,4rem)/.95 var(--display);letter-spacing:.01em;margin:0 0 12px;text-wrap:balance}
 .lead{color:var(--mute);margin:0 0 32px;max-width:38ch}
@@ -107,6 +109,7 @@ button.game:hover{border-color:var(--mute)}
       <button class="btn btn-go" id="go-start" type="button">Start Game</button>
       <button class="btn" id="go-ongoing" type="button">View Ongoing Games</button>
       <button class="btn" id="go-past" type="button">View Past Games</button>
+      <button class="btn" id="go-rules" type="button">Rules</button>
       <button class="btn" id="go-editor" type="button">Map Editor</button>
       <button class="btn" id="go-admin" type="button" hidden>Admin</button>
     </div>
@@ -122,6 +125,13 @@ button.game:hover{border-color:var(--mute)}
     <h1>Ongoing games</h1>
     <p class="lead">Games that are running now. A lock means you need the host's password.</p>
     <div id="ongoinglist"></div>
+  </section>
+
+  <section class="view" id="v-rules" hidden>
+    <h1 id="rules-h">Rules</h1>
+    <p class="lead" id="rules-lead">How each game is played.</p>
+    <div id="rules-list" class="stack"></div>
+    <div id="rules-doc" class="rules" hidden></div>
   </section>
 
   <section class="view" id="v-past" hidden>
@@ -328,7 +338,7 @@ button.game:hover{border-color:var(--mute)}
 
   /* ---------- screens ---------- */
   function show(v) {
-    ["home", "start", "ongoing", "past"].forEach(function (k) { $("v-" + k).hidden = v !== k; });
+    ["home", "start", "ongoing", "past", "rules"].forEach(function (k) { $("v-" + k).hidden = v !== k; });
     $("views").hidden = v === "game";
     $("stage").hidden = v !== "game";
     $("back").hidden = v === "home";
@@ -336,6 +346,27 @@ button.game:hover{border-color:var(--mute)}
     shownView = v;
     renderIdle();
     if (v !== "game") $("views").scrollTop = 0;
+  }
+
+  /* ---------- rules ---------- */
+  var RULES = /*__RULES__*/{};
+  function renderRulesList() {
+    $("rules-h").textContent = "Rules"; $("rules-lead").textContent = "How each game is played."; $("rules-lead").hidden = false;
+    $("rules-doc").hidden = true; $("rules-doc").innerHTML = ""; $("rules-list").hidden = false;
+    $("rules-list").innerHTML = TYPES.filter(function (t) { return showType(t.id); }).map(function (t) {
+      var has = !!RULES[t.id];
+      return '<button class="game" type="button"' + (has ? ' data-rule="' + esc(t.id) + '"' : " disabled") + ">" + bullet(t) +
+        "<span><strong>" + esc(t.name) + '</strong><span class="sub">' + (has ? "Read the rules" : "Rules coming soon") + "</span></span>" +
+        (has ? '<span class="chev" aria-hidden="true">›</span>' : "") + "</button>";
+    }).join("");
+  }
+  function openRules(id) {
+    if (!RULES[id]) return;
+    $("rules-h").textContent = RULES[id].title + " rules"; $("rules-lead").hidden = true;
+    $("rules-list").hidden = true;
+    $("rules-doc").innerHTML = '<button class="rules-back" id="rules-back" type="button">← All rules</button>' + RULES[id].html;
+    $("rules-doc").hidden = false; $("views").scrollTop = 0;
+    $("rules-back").onclick = function () { renderRulesList(); show("rules"); };
   }
 
   function renderStart() {
@@ -708,6 +739,8 @@ button.game:hover{border-color:var(--mute)}
   $("go-start").onclick = function () { show("start"); };
   $("go-ongoing").onclick = function () { renderOngoing(); show("ongoing"); };
   $("go-past").onclick = function () { renderPast(); show("past"); };
+  $("go-rules").onclick = function () { renderRulesList(); show("rules"); };
+  $("rules-list").onclick = function (e) { var b = e.target.closest("[data-rule]"); if (b) openRules(b.dataset.rule); };
   $("go-editor").onclick = function () { openEditor(""); };
   $("go-admin").onclick = function () { openAdmin(); };
   window.addEventListener("hashchange", function () { var m = mapFromHash(); if (m) openEditor(m); var gm = gameFromHash(); if (gm && data.state === "in") openSharedGame(gm); });
