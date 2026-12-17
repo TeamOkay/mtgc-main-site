@@ -580,6 +580,17 @@ button.game:hover{border-color:var(--mute)}
     Object.keys(frames).forEach(function (k) { frames[k].hidden = k !== "admin"; });
     show("game");
   }
+  /* #game=<id>: read-only results of an ended game, for anyone with the link (games are readable by any signed-in visitor, guests included) */
+  function gameFromHash() {
+    var m = /^#game=([A-Za-z0-9_-]{3,80})$/.exec(location.hash || "");
+    return m ? m[1] : "";
+  }
+  async function openSharedGame(id) {
+    var g = await loadGame(id);
+    if (!g) { await notice("Game not found", "That game no longer exists."); return; }
+    if (g.status !== "ended") { await notice("Still being played", "This game has not ended yet. The results link works once it is over."); return; }
+    openFrame(g);
+  }
   function mapFromHash() {
     var m = /^#map=([A-Za-z0-9_-]{3,60})$/.exec(location.hash || "");
     return m ? m[1] : "";
@@ -671,6 +682,7 @@ button.game:hover{border-color:var(--mute)}
       data.adminP = db.doc("admins/" + data.me).get().then(function (x) { data.admin = !!x.exists; $("go-admin").hidden = !data.admin; }, function () { data.admin = false; });
       data.state = "in";
       renderOngoing(); renderPast();
+      if (gameFromHash()) openSharedGame(gameFromHash());
       db.collection("games").onSnapshot(function (q) {
         data.games = q.docs.map(function (x) { return Object.assign({ id: x.id }, x.data()); });
         renderOngoing(); renderPast(); renderIdle(); sweepIdle();
@@ -691,7 +703,7 @@ button.game:hover{border-color:var(--mute)}
   $("go-past").onclick = function () { renderPast(); show("past"); };
   $("go-editor").onclick = function () { openEditor(""); };
   $("go-admin").onclick = function () { openAdmin(); };
-  window.addEventListener("hashchange", function () { var m = mapFromHash(); if (m) openEditor(m); });
+  window.addEventListener("hashchange", function () { var m = mapFromHash(); if (m) openEditor(m); var gm = gameFromHash(); if (gm && data.state === "in") openSharedGame(gm); });
   if (mapFromHash()) openEditor(mapFromHash());
   $("brand").onclick = function () { show("home"); };
   $("back").onclick = function () { show("home"); };
