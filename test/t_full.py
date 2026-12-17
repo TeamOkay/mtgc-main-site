@@ -1,6 +1,11 @@
 import json,sys
 from harness import *
-w=World(); c=Check()
+import os,tempfile
+# Ticket to Ride is admin-only in the shipped page; this test exercises it as an ordinary game, so use a copy with that switch off
+_src=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','public','index.html'); _h=open(_src,encoding='utf-8').read()
+assert 'var TTR_ADMIN_ONLY = true;' in _h
+_tmp=os.path.join(tempfile.mkdtemp(),'index.html'); open(_tmp,'w',encoding='utf-8').write(_h.replace('var TTR_ADMIN_ONLY = true;','var TTR_ADMIN_ONLY = false;'))
+w=World(path='file://'+_tmp); c=Check()
 U={u:w.user(u) for u in ['u1','u2','u3','u4','u5']}
 def tab(f,label): f.click(f'#nav button:has-text("{label}")'); w.pump(200)
 def raw(): return json.dumps(w.docs)

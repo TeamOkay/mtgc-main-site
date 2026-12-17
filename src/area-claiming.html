@@ -89,7 +89,8 @@ select.decl option{color:#000;background:#fff}
     <div class="card"><h3>Game settings</h3>
       <div class="f"><div class="row"><label style="width:260px">Battle prep period (minutes)</label><input id="prep" type="number" min="0" style="width:90px"></div>
       <div class="row"><label style="width:260px">Min. ratio of bordering regions to declare a battle (0–1)</label><input id="rat" type="number" min="0" max="1" step="0.05" style="width:90px"></div>
-      
+      <div class="row"><label style="width:260px">Bonus points for the team holding the most area (0 = off)</label><input id="bon" type="number" min="0" step="0.5" style="width:90px"></div>
+      <div class="mut">Score = regions + the bonus for the team with the largest total area. Ties on score go to the larger area.</div>
       <div class="row"><button class="b p" id="prepgo">Save settings</button></div></div></div>
     <div class="card"><h3>Add battle</h3>
       <div class="f"><input id="bt" placeholder="Title"><select id="bty"><option value="speed">Type: Speed (first to complete)</option><option value="quantity">Type: Quantity (highest score)</option></select><textarea id="bd" rows="2" placeholder="Description"></textarea>
@@ -165,9 +166,9 @@ async function init(){
   list('log','log',()=>{S.log.sort((a,b)=>b.t-a.t);renderLog()});
   list('deck','deck',()=>{S.deckOk=1;S.deck.sort((a,b)=>(a.order||0)-(b.order||0));renderAll()});
   list('battles','battleCat',()=>{S.battleCat.sort((a,b)=>(a.order||0)-(b.order||0));renderBattleCat()});
-  list('fights','fights',()=>{S.fights.sort((a,b)=>b.at-a.at);S.fights.forEach(normalizeFight);renderFights();renderLog()});
-  db.doc('settings/game').onSnapshot(d=>{const x=d.exists?d.data():{};S.prepMin=x.prepMin!=null?x.prepMin:10;S.minRatio=x.minRatio!=null?x.minRatio:0.4;$('prepv').textContent=S.prepMin;$('ratv').textContent=S.minRatio;[['prep',S.prepMin],['rat',S.minRatio]].forEach(([i,v])=>{if(document.activeElement!==$(i))$(i).value=v});renderBattles();renderPop();renderPower()},err);
-  db.collection('claims').onSnapshot(q=>{S.claims={};q.docs.forEach(d=>S.claims[d.id]=d.data());renderMapColors();renderLb();renderPop();renderBattles();renderPower();renderTeams()},err);
+  list('fights','fights',()=>{S.fights.sort((a,b)=>b.at-a.at);S.fights.forEach(normalizeFight);renderFights();if(RO())renderBanner();renderLog()});
+  db.doc('settings/game').onSnapshot(d=>{const x=d.exists?d.data():{};S.prepMin=x.prepMin!=null?x.prepMin:10;S.minRatio=x.minRatio!=null?x.minRatio:0.4;S.areaBonus=Math.max(0,Number(x.areaBonus)||0);$('prepv').textContent=S.prepMin;$('ratv').textContent=S.minRatio;[['prep',S.prepMin],['rat',S.minRatio],['bon',S.areaBonus]].forEach(([i,v])=>{if(document.activeElement!==$(i))$(i).value=v});renderBattles();renderPop();renderPower();renderLb()},err);
+  db.collection('claims').onSnapshot(q=>{S.claims={};q.docs.forEach(d=>S.claims[d.id]=d.data());renderMapColors();renderLb();if(RO())renderBanner();renderPop();renderBattles();renderPower();renderTeams()},err);
   db.collection('players').onSnapshot(q=>{S.players={};q.docs.forEach(d=>S.players[d.id]=d.data());
     if(!S.landed){S.landed=1;if(!myP().team&&S.tab==='chal'){S.tab='teams';showTabs()}}
     if(syncPriv())renderAll();else renderHead();renderLb();renderBattles();renderTeams();renderHostTeams()},err);
@@ -250,7 +251,7 @@ function renderDeck(){
   $('decklist').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const c=S.deck.find(x=>x.id===b.dataset.e);S.edit=c.id;$('nt').value=c.title;$('nd').value=c.description;$('nr').value=c.reward;$('addc').textContent='Save';$('editing').textContent='Editing…';scrollTo(0,0)});
   $('decklist').querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(await ask('Delete this challenge?'))S.db.doc('deck/'+b.dataset.x).delete()});
 }
-function renderAll(){$('alerts2').innerHTML=RO()?'<div class="card alert"><b>This game has ended'+(S.game.endReason==='inactive'?' after 7 days of inactivity':'')+'.</b> It is read-only.</div>':'';renderTeams();renderHostTeams();renderHead();renderHand();renderDone();renderAllCh();renderDeck();renderBattleCat();renderPower();renderTradePop();renderUndo()}
+function renderAll(){renderBanner();renderTeams();renderHostTeams();renderHead();renderHand();renderDone();renderAllCh();renderDeck();renderBattleCat();renderPower();renderTradePop();renderUndo()}
 
 /* ---------- host: deck / battles / settings ---------- */
 $('addc').onclick=async()=>{
@@ -264,7 +265,7 @@ $('bulkgo').onclick=async()=>{
   for(const l of lines){const [t,d,r]=l.split('|').map(s=>s.trim());if(!t)continue;await S.db.doc('deck/'+uid()).set({title:t,description:d||'',reward:parseReward(r),order:n++})}
   $('bulk').value='';
 };
-$('prepgo').onclick=()=>S.db.doc('settings/game').set({prepMin:Math.max(0,Number($('prep').value)||0),minRatio:Math.min(1,Math.max(0,Number($('rat').value)||0))});
+$('prepgo').onclick=()=>S.db.doc('settings/game').set({prepMin:Math.max(0,Number($('prep').value)||0),minRatio:Math.min(1,Math.max(0,Number($('rat').value)||0)),areaBonus:Math.max(0,Number($('bon').value)||0)});
 $('addb').onclick=async()=>{
   const t=$('bt').value.trim();if(!t)return;const o={title:t,description:$('bd').value.trim(),type:$('bty').value};
   if(S.bedit){await S.db.doc('battles/'+S.bedit).update(o)}else{o.order=Date.now();await S.db.doc('battles/'+uid()).set(o)}
@@ -460,9 +461,18 @@ function renderPop(){
   if($('db'))$('db').onclick=()=>declare(r.id);
   if($('cl'))$('cl').onclick=()=>claimRegion(r);
 }
+const fmtN=n=>String(Math.round(n*100)/100);
+function baseRows(){const cnt={},ar={};Object.entries(S.claims).forEach(([rid,c])=>{cnt[c.by]=(cnt[c.by]||0)+1;const r=S.regions.find(x=>x.id===rid);if(r)ar[c.by]=(ar[c.by]||0)+r.area});
+  return teamList().map(t=>({id:t.id,name:t.name,color:t.color,regions:cnt[t.id]||0,area:Math.round(ar[t.id]||0)}))}
+/* score = regions + the area bonus for the one team with the largest area; ties on score go to the larger area; level on both = draw */
+function rankRows(rows,bonus){bonus=Math.max(0,Number(bonus)||0);
+  const mx=rows.reduce((m,r)=>Math.max(m,r.area||0),0),top1=rows.filter(r=>(r.area||0)===mx),lead=bonus>0&&mx>0&&top1.length===1?top1[0].id:null;
+  const out=rows.map(r=>({...r,bonus:r.id===lead?bonus:0,score:r.regions+(r.id===lead?bonus:0)})).sort((a,b)=>b.score-a.score||b.area-a.area);
+  const top=out[0],tie=out.length>1&&out[1].score===top.score&&out[1].area===top.area;
+  return{rows:out,top,tie,lead}}
 function renderLb(){
-  const cnt={},ar={};Object.entries(S.claims).forEach(([rid,c])=>{cnt[c.by]=(cnt[c.by]||0)+1;const r=S.regions.find(x=>x.id===rid);if(r)ar[c.by]=(ar[c.by]||0)+r.area});
-  $('lb').innerHTML=teamList().map(t=>`<span class="chip"><span class="dot" style="background:${esc(t.color)}"></span>${esc(t.name)} · ${cnt[t.id]||0} regions · ${fmtArea(ar[t.id]||0)} · ★ ${(S.hands[t.id]||{}).stars||0}</span>`).join('');
+  const rk=rankRows(baseRows(),S.areaBonus),by={};rk.rows.forEach(r=>by[r.id]=r);
+  $('lb').innerHTML=teamList().map(t=>{const r=by[t.id]||{regions:0,area:0,score:0};return `<span class="chip"><span class="dot" style="background:${esc(t.color)}"></span>${esc(t.name)} · ${S.areaBonus>0?fmtN(r.score)+' pts · ':''}${r.regions} regions · ${fmtArea(r.area)} · ★ ${(S.hands[t.id]||{}).stars||0}</span>`}).join('');
 }
 /* pan / zoom */
 let drag=null,moved=false;
@@ -847,6 +857,47 @@ function renderHostTeams(){
     S.db.doc('teams/t'+Date.now().toString(36)).set({name:'Team '+(list.length+1),color:col,order:Date.now()})};
 }
 
+
+/* ---------- share results ---------- */
+function battleStats(ids){const g=S.game||{},st={};ids.forEach(k=>st[k]={decl:0,aw:0,dh:0,open:0});
+  S.fights.forEach(f=>{if(f.status==='cancelled')return;const a=f.atk&&f.atk.by,d=f.def&&f.def.by;
+    /* a battle that only ran out after the game was ended did not finish */
+    const fin=f.status==='done'&&!(f.derived&&g.endedAt&&f.endedAt>g.endedAt);
+    if(st[a]){st[a].decl++;if(fin){if(f.winner==='atk')st[a].aw++}else st[a].open++}
+    if(fin&&f.winner==='def'&&st[d])st[d].dh++});
+  return st}
+function shareUrl(){try{const L=window.parent.location;return L.origin+L.pathname+'#game='+S.gid}catch(e){return ''}}
+function shareText(full){const g=S.game||{},tr=g.result&&g.result.teams&&g.result.teams.length?g.result.teams:baseRows();
+  const bn=g.areaBonus!=null?Math.max(0,Number(g.areaBonus)||0):Math.max(0,Number(S.areaBonus)||0);
+  const rk=rankRows(tr.map(r=>({id:r.id,name:r.name,regions:r.regions||0,area:r.area||0})),bn),rows=rk.rows,top=rk.top,st=battleStats(rows.map(r=>r.id)),myTm=myT();
+  const date=g.endedAt?new Date(g.endedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
+  const L=['\u{1F5FA}\uFE0F Area Claiming'+(g.name?' \u00B7 '+g.name:'')+(date?' \u00B7 '+date:'')],pl=(n,w)=>n+' '+w+(n===1?'':'s');
+  for(const r of rows){const lead=rk.tie?(r.score===top.score&&r.area===top.area):r===top,b=st[r.id];
+    const head=(lead?(rk.tie?'\u{1F91D} ':'\u{1F3C6} '):'   ')+r.name+(r.id===myTm?' \u2B50':'')+' \u00B7 '+(bn>0?fmtN(r.score)+' pts \u00B7 ':'')+pl(r.regions,'region')+' \u00B7 '+fmtArea(r.area);
+    if(full){L.push(head);L.push('   \u2694\uFE0F '+b.decl+' declared \u00B7 '+pl(b.aw,'attack')+' won \u00B7 '+(b.dh===1?'1 defense':b.dh+' defenses')+' held'+(b.open?' \u00B7 '+b.open+' unfinished':''))}
+    else L.push(head+' \u00B7 \u2694\uFE0F '+b.decl+' \u00B7 \u{1F3AF} '+b.aw+' \u00B7 \u{1F6E1}\uFE0F '+b.dh)}
+  if(!full)L.push('\u2694\uFE0F declared \u00B7 \u{1F3AF} attacks won \u00B7 \u{1F6E1}\uFE0F defenses held');
+  const bl=rows.find(r=>r.bonus>0);if(bl)L.push('\u{1F3C5} Most area: '+bl.name+' (+'+fmtN(bn)+' pts)');
+  /* tiebreak only when it decided the winner */
+  if(!rk.tie&&rows.length>1&&rows[1].score===top.score)L.push('\u2696\uFE0F Level on '+(bn>0?'points':'regions')+'; won on area ('+fmtArea(top.area)+' to '+fmtArea(rows[1].area)+')');
+  if(g.endReason==='inactive')L.push('\u23F1 Ended after 7 days of inactivity');
+  const u=full?shareUrl():'';if(u)L.push('','\u{1F517} '+u);
+  return L.join('\n')}
+function shareUI(){const el=$('shp');if(!el)return;
+  if(!S.shareOpen){el.classList.add('hide');el.innerHTML='';return}
+  el.classList.remove('hide');
+  el.innerHTML='<div class="row"><label><input type="radio" name="shf" value="0"'+(S.shareFull?'':' checked')+' style="width:auto"> Short</label><label><input type="radio" name="shf" value="1"'+(S.shareFull?' checked':'')+' style="width:auto"> Full</label></div><textarea id="sht" readonly rows="'+(S.shareFull?12:6)+'"></textarea><div class="row"><button class="b p" id="shc">Copy</button>'+(navigator.share?'<button class="b" id="shs">Share\u2026</button>':'')+'<span class="mut" id="shm"></span></div>';
+  const t=$('sht');t.value=shareText(S.shareFull);
+  el.querySelectorAll('[name=shf]').forEach(i=>i.onchange=()=>{S.shareFull=i.value==='1';shareUI()});
+  $('shc').onclick=async()=>{const m=$('shm');try{await navigator.clipboard.writeText(t.value);m.textContent='Copied.'}catch(e){t.focus();t.select();try{m.textContent=document.execCommand('copy')?'Copied.':'Select the text and copy it.'}catch(e2){m.textContent='Select the text and copy it.'}}};
+  if($('shs'))$('shs').onclick=()=>navigator.share({text:t.value}).catch(()=>{})}
+function renderBanner(){const el=$('alerts2');
+  if(!RO()){el.innerHTML='';S.bsig='';return}
+  const sig=(S.game.endReason||'')+'|'+!!S.shareOpen;
+  if(sig===S.bsig&&$('shr')){if(S.shareOpen&&$('sht')&&document.activeElement!==$('sht')){const v=shareText(S.shareFull);if($('sht').value!==v)$('sht').value=v}return}
+  S.bsig=sig;
+  el.innerHTML='<div class="card alert"><b>This game has ended'+(S.game.endReason==='inactive'?' after 7 days of inactivity':'')+'.</b> It is read-only.<div class="row" style="margin-top:8px"><button class="b" id="shr">'+(S.shareOpen?'Hide share panel':'Share results')+'</button></div><div id="shp" class="hide"></div></div>';
+  $('shr').onclick=()=>{S.shareOpen=!S.shareOpen;S.bsig='';renderBanner()};shareUI()}
 /* ---------- access (spectators, password) ---------- */
 function renderAccess(){const g=S.game;if(!S.isHost||!g)return;
   $('acc-spec').checked=!!g.spectators;
@@ -861,12 +912,10 @@ $('eg').onclick=async()=>{
   const em=$('em');
   if(!await ask('End this game for everyone? It is frozen and saved to Past Games. This cannot be undone.'))return;
   em.textContent='Ending the game…';
-  const cnt={},ar={};Object.entries(S.claims).forEach(([rid,c])=>{cnt[c.by]=(cnt[c.by]||0)+1;const r=S.regions.find(x=>x.id===rid);if(r)ar[c.by]=(ar[c.by]||0)+r.area});
-  const rows=teamList().map(t=>({id:t.id,name:t.name,color:t.color,regions:cnt[t.id]||0,area:Math.round(ar[t.id]||0)})).sort((a,b)=>b.regions-a.regions||b.area-a.area);
-  const top=rows[0],tie=rows.length>1&&rows[1].regions===top.regions&&rows[1].area===top.area;
-  const sum=!top?'No teams':tie?'Draw at '+top.regions+' regions':top.name+' won with '+top.regions+' region'+(top.regions===1?'':'s');
+  const bn=Math.max(0,Number(S.areaBonus)||0),rk=rankRows(baseRows(),bn),rows=rk.rows,top=rk.top,tie=rk.tie;
+  const sum=!top?'No teams':bn>0?(tie?'Draw at '+fmtN(top.score)+' points':top.name+' won with '+fmtN(top.score)+' points'):(tie?'Draw at '+top.regions+' regions':top.name+' won with '+top.regions+' region'+(top.regions===1?'':'s'));
   const ps=[...new Set(Object.entries(S.players).filter(([u,p])=>p&&p.team).map(([u])=>u).concat([...S.members],[S.game.createdBy,S.me].filter(Boolean)))];
-  try{await S.raw.doc('games/'+S.gid).update({status:'ended',endedAt:Date.now(),endedBy:S.me,participants:ps,summary:sum,result:{winner:tie||!top?'draw':top.id,teams:rows}});em.textContent=''}
+  try{await S.raw.doc('games/'+S.gid).update({status:'ended',endedAt:Date.now(),endedBy:S.me,participants:ps,summary:sum,areaBonus:bn,result:{winner:tie||!top?'draw':top.id,teams:rows}});em.textContent=''}
   catch(e){console.error(e);em.textContent='Could not end the game. Check your connection and try again.'}
 };
 
