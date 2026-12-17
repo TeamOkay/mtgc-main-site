@@ -165,7 +165,8 @@ button.game:hover{border-color:var(--mute)}
     return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 150 ? "#111" : "#fff";
   }
   /* Ticket to Ride is hidden from everyone except admins for now */
-  function showType(id) { return id !== "ticket-to-ride" || !!data.admin; }
+  var TTR_ADMIN_ONLY = true;
+  function showType(id) { return id !== "ticket-to-ride" || !TTR_ADMIN_ONLY || !!data.admin; }
   function typeOf(id) { return TYPES.filter(function (t) { return t.id === id; })[0]; }
   function bullet(t, small) {
     return '<span class="bullet' + (small ? " sm" : "") + '" aria-hidden="true" style="background:' + esc(t.color) + ";color:" + textOn(t.color) + '">' + esc(t.bullet) + "</span>";
