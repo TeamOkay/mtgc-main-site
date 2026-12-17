@@ -24,6 +24,7 @@ section{flex:1;min-height:0;overflow:auto;padding:0 12px 12px}section.hide{displ
 .dot{width:12px;height:12px;border-radius:50%;display:inline-block;vertical-align:middle;border:1px solid var(--bd)}
 .sp{flex:1}input,textarea{width:100%}input[type=color]{width:46px;padding:2px;height:34px}
 .lab{font-size:11px;fill:var(--fg);paint-order:stroke;stroke:var(--halo);stroke-width:3px;pointer-events:none}
+.rules{max-width:640px;margin:0 auto;padding-bottom:24px;line-height:1.5}.rules h2{font-size:18px;margin:22px 0 6px}.rules p,.rules ul,.rules ol{margin:8px 0}.rules li{margin:4px 0}.rules .tw{overflow-x:auto;margin:10px 0}.rules table{border-collapse:collapse;font-size:14px;min-width:100%}.rules th,.rules td{border:1px solid var(--bd);padding:5px 8px;text-align:left;vertical-align:top}.rules th{background:var(--pn)}
 .hide{display:none!important}.view{flex:1;min-height:0;overflow:auto;padding:12px}.gm{flex:1;min-height:0;display:flex;flex-direction:column}
 .big{width:100%;padding:16px;font-size:17px;margin-top:10px}
 #pop{max-height:44vh;overflow:auto}.meter{display:flex;gap:2px;margin:8px 0 2px}.meter i{flex:1;height:10px;border-radius:2px;background:var(--bd)}
@@ -35,6 +36,7 @@ section{flex:1;min-height:0;overflow:auto;padding:0 12px 12px}section.hide{displ
 <main>
 <section id="t-map"><div class="row" id="msub" style="margin:6px 12px"></div><div id="mapw"><svg id="svg"></svg><div id="sb"></div><div class="zb"><button id="zi">+</button><button id="zo">&minus;</button></div></div><div id="pop"></div></section>
 <section id="t-chal" class="hide"><div id="chal"></div><div id="chalform"></div></section>
+<section id="t-rules" class="hide"><div class="rules" id="rulesbody"></div></section>
 <section id="t-log" class="hide"><div class="row" id="lognav" style="margin:0 0 8px"></div><div id="logbody"></div></section>
 <section id="t-teams" class="hide"><div id="me"></div><div id="teams"></div></section>
 <section id="t-host" class="hide">
@@ -57,6 +59,7 @@ const NETS={toronto:{"regions":[{"id":"finch","name":"Finch","c":[-79.4148,43.78
 const DEF={A:{name:'Team A',color:'#d6372f'},B:{name:'Team B',color:'#1f6fd1'},C:{name:'Team C',color:'#7b4fd1'}};
 const EB=()=>({act:['A','B'],lead:{},bal:{A:0,B:0,C:0},ch:{},live:{},where:{},used:new Set(),closed:new Set(),pink:null,lastPink:null,started:false,pend:[],log:[]});
 const S={db:null,me:null,host:false,players:{},teams:{},events:[],board:EB(),chal:[],chalOk:false,cd:{},tab:'map',sel:null,edit:null,games:[],gid:null,subs:[],amt:null,busy:false,members:new Set(),msub:'coins',lsub:'coins',pov:null,gk:''};
+const RULES_HTML=/*__RULES__*/"";
 const MAXLEAD=5,BOOST=1.5,KINDS={standard:'Standard',steal:'Steal',variable:'Variable',multiplier:'Multiplier'};
 const TC=k=>({name:(S.teams[k]&&S.teams[k].name)||DEF[k].name,color:(S.teams[k]&&S.teams[k].color)||DEF[k].color});
 const cur=()=>S.games.find(x=>x.id===S.gid);
@@ -226,10 +229,12 @@ async function spend(id){
  catch(e){console.error(e);if($('ps-msg'))$('ps-msg').textContent='Could not add coins. Check that you have contributor access, then try again.'}
  finally{S.busy=false;renderPop()}}
 /* ---- tabs ---- */
-function nav(){const t=[['map','Map'],['chal','Challenges'],['teams','Teams'],['log','Log']];if(S.host&&!RO())t.push(['host','Host']);if(RO()&&S.tab==='host')S.tab='map';
+function nav(){const t=[['map','Map'],['chal','Challenges'],['teams','Teams'],['log','Log'],['rules','Rules']];if(S.host&&!RO())t.push(['host','Host']);if(RO()&&S.tab==='host')S.tab='map';
  $('nav').innerHTML=t.map(([k,l])=>'<button data-t="'+k+'" class="'+(S.tab===k?'on':'')+'">'+l+'</button>').join('');
  $('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;nav();show()});show()}
-function show(){['map','chal','teams','log','host'].forEach(k=>$('t-'+k).classList.toggle('hide',S.tab!==k));if(S.tab==='log')renderLog();if(S.tab==='map'){if(!fitted)fit();else view()}}
+function show(){['map','chal','teams','log','rules','host'].forEach(k=>$('t-'+k).classList.toggle('hide',S.tab!==k));if(S.tab==='rules')renderRules();if(S.tab==='log')renderLog();if(S.tab==='map'){if(!fitted)fit();else view()}}
+function renderRules(){const g=cur()||{},end=g.endMode==='duration'&&g.endMin>0?'ends '+(g.endMin>=60?Math.floor(g.endMin/60)+' h '+(g.endMin%60?g.endMin%60+' min ':''):g.endMin+' min ')+'after the start':g.endMode==='time'&&g.endAt>0?'ends at '+new Date(Number(g.endAt)).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}):'ends when the host ends it';
+ $('rulesbody').innerHTML='<div class="card"><b>This game</b><div class="mu" style="margin-top:4px">Get here!: <b>'+(pinkOn()?'on':'off')+'</b> &middot; Debt: <b>'+(debtOn()?'on':'off')+'</b> &middot; The game '+end+'.</div></div>'+RULES_HTML}
 addEventListener('resize',()=>{if(S.tab==='map'&&fitted)fit()});
 function askC(title,text,ok){return new Promise(res=>{const o=document.createElement('div');
  o.style.cssText='position:fixed;inset:0;z-index:99;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px';
