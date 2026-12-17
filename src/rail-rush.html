@@ -40,7 +40,7 @@ section{flex:1;min-height:0;overflow:auto;padding:0 12px 12px}section.hide{displ
 <section id="t-host" class="hide">
 <div class="card" id="access"><h3>Access</h3><div class="mu" id="acc-st"></div><label class="row" style="gap:8px"><input type="checkbox" id="acc-spec" style="width:auto"> Allow spectators</label><div class="mu">With spectators on, anyone can watch and the password is only needed to join a team. With it off, the password is needed to open the game at all.</div><div class="row"><button id="acc-pw">Change password</button><span class="mu" id="acc-msg"></span></div></div>
 <div id="hostteams"></div><div id="hostspec"></div><div id="hostcoins"></div>
-<div class="card"><h3>Game</h3><div class="mu" id="gst"></div><div class="mu" style="margin-top:8px"><b>End the game automatically</b></div><div class="row"><select id="endsel" style="width:auto"><option value="">No &mdash; I will end it myself</option><option value="duration">After a set amount of time</option><option value="time">At a set date and time</option></select></div><div class="row hide" id="end-dur"><input id="endh" type="number" min="0" step="1" style="width:70px"> h <input id="endm" type="number" min="0" max="59" step="1" style="width:70px"> min <span class="mu">from when you press Start</span></div><div class="row hide" id="end-at"><input id="endat" type="datetime-local"> <span class="mu">your local time</span></div><div class="row"><button id="ends">Save end time</button><span class="mu" id="endmsg"></span></div><div class="row"><button class="pr" id="sg2">Start Game</button></div><div class="row" style="margin-top:8px"><label><input type="checkbox" id="pon"> Enable &ldquo;Get here!&rdquo;</label> <span class="mu" id="ponm"></span></div><div class="mu" style="margin-top:8px">&ldquo;Get here!&rdquo; reward (coins)</div><div class="row"><input id="pr" type="number" min="0" step="1" style="width:100px"><button id="prs">Save</button><span class="mu" id="pm"></span></div></div>
+<div class="card"><h3>Game</h3><div class="mu" id="gst"></div><div class="mu" style="margin-top:8px"><b>End the game automatically</b></div><div class="row"><select id="endsel" style="width:auto"><option value="">No &mdash; I will end it myself</option><option value="duration">After a set amount of time</option><option value="time">At a set date and time</option></select></div><div class="row hide" id="end-dur"><input id="endh" type="number" min="0" step="1" style="width:70px"> h <input id="endm" type="number" min="0" max="59" step="1" style="width:70px"> min <span class="mu">from when you press Start</span></div><div class="row hide" id="end-at"><input id="endat" type="datetime-local"> <span class="mu">your local time</span></div><div class="row"><button id="ends">Save end time</button><span class="mu" id="endmsg"></span></div><div class="row"><button class="pr" id="sg2">Start Game</button></div><div class="row" style="margin-top:8px"><label><input type="checkbox" id="pon"> Enable &ldquo;Get here!&rdquo;</label> <span class="mu" id="ponm"></span></div><div class="row" style="margin-top:8px"><label><input type="checkbox" id="don"> Enable debt</label> <span class="mu" id="donm"></span></div><div class="mu">A team that cannot afford to take a station it passes through can pass anyway: its coins go into the station, and it owes the rest (its balance can go negative). Whoever leads the station is paid their remaining lead; 1 more goes to nobody.</div><div class="mu" style="margin-top:8px">&ldquo;Get here!&rdquo; reward (coins)</div><div class="row"><input id="pr" type="number" min="0" step="1" style="width:100px"><button id="prs">Save</button><span class="mu" id="pm"></span></div></div>
 <div class="card" id="pace"><h3>Challenge pacing</h3><label class="row" style="gap:8px"><input type="checkbox" id="pc-capon" style="width:auto"> Limit how many challenges are on the board</label><div class="row"><span class="mu">Maximum on the board</span><input id="pc-cap" type="number" min="1" step="1" style="width:90px"></div><div class="mu">When a challenge is finished it is replaced by up to 2 new ones, never going over the limit. With the limit off the board keeps growing.</div><div class="row" style="margin-top:12px"><span class="mu">Challenges at the start</span><input id="pc-start" type="number" min="1" step="1" style="width:90px"></div><div class="mu">Used when the game starts and after &ldquo;Reset all challenges&rdquo;.</div><label class="row" style="gap:8px;margin-top:12px"><input type="checkbox" id="pc-expon" style="width:auto"> Auto-expire challenges</label><div class="row"><span class="mu">Expire after (minutes)</span><input id="pc-expm" type="number" min="1" step="1" style="width:90px"></div><div class="mu">A challenge still on the board after that long goes back in the bank (shots called and fails are cleared) and one new challenge goes live.</div><div class="row"><button class="pr" id="pc-save">Save</button><span class="mu" id="pc-msg"></span></div></div>
 <div id="hostimport"></div>
 <div class="card"><h3>Reset stations</h3><div class="mu">Sets every station back to 0 for both teams. History is kept.</div><div class="row"><button class="dg" id="rc">Reset all stations</button></div></div>
@@ -65,9 +65,10 @@ const RO=()=>{const g=cur();if(!g)return false;if(g.status==='ended')return true
 /* An admin who opens a game they are not part of only watches: no spawning, expiry or end-of-game writes, no player entry. */
 const VIEW=()=>{try{return !!window.parent.TG.isAdmin()&&!S.host&&!S.members.has(S.me)}catch(e){return false}};
 const pinkOn=()=>{const g=cur();return !g||g.pinkOn!==false};
+const debtOn=()=>{const g=cur();return !!g&&g.debtOn===true};
 const PK=()=>pinkOn()?S.board.pink:null;
 const povUid=()=>RO()&&S.pov?S.pov:S.me;
-const gkey=()=>{const g=cur()||{};return [g.status,g.endedAt,g.pinkOn,g.pinkReward,g.endMode,g.endAt,g.endMin,g.startedAt].join(':')};
+const gkey=()=>{const g=cur()||{};return [g.status,g.endedAt,g.pinkOn,g.debtOn,g.pinkReward,g.endMode,g.endAt,g.endMin,g.startedAt].join(':')};
 const ACT=()=>S.board.act||['A','B'];
 const myTeam=()=>{const p=S.players[povUid()];return p&&ACT().includes(p.team)?p.team:null};
 const richOpp=t=>{const b=S.board.bal;let r=null;for(const k of ACT())if(k!==t&&(r===null||b[k]>b[r]))r=k;return r};
@@ -100,7 +101,7 @@ function fold(evs,cut){
   else if(e.type==='pinkdone'&&isT(e.team)&&started&&pink&&pink.id===e.pk){
    const g=Math.max(0,Math.round(Number(e.reward)||0));bal[e.team]+=g;
    log.push({t:e.at,type:'pinkdone',team:e.team,by:e.by,st:pink.st,gain:g,bal:copyBal()});pink=null;trig.push({id:e.id,kind:'pk',at:e.at})}
-  else if(e.type==='grant'&&isT(e.team)){const b0=bal[e.team];bal[e.team]=Math.max(0,b0+(Number(e.n)||0));if(bal[e.team]!==b0)log.push({t:e.at,type:'grant',team:e.team,by:e.by,n:bal[e.team]-b0})}
+  else if(e.type==='grant'&&isT(e.team)){const b0=bal[e.team];const gn=Number(e.n)||0;bal[e.team]=gn>=0?b0+gn:Math.max(Math.min(b0,0),b0+gn);if(bal[e.team]!==b0)log.push({t:e.at,type:'grant',team:e.team,by:e.by,n:bal[e.team]-b0})}
   else if(e.type==='resetBalances'){bal.A=0;bal.B=0;bal.C=0;log.push({t:e.at,type:e.type,by:e.by})}
   else if(e.type==='resetStations'){lead={};log.push({t:e.at,type:e.type,by:e.by})}
   else if(e.type==='resetChallenges'){ch={};live={};where={};used=new Set();closed=new Set();pink=null;trig=[];log.push({t:e.at,type:e.type,by:e.by});if(started)trig.push({id:e.id,kind:'start',at:e.at})}
@@ -110,14 +111,22 @@ function fold(evs,cut){
     if(!cu)to={t:e.team,n};else if(cu.t===e.team)to={t:e.team,n:cu.n+n};else if(n<cu.n)to={t:cu.t,n:cu.n-n};else if(n===cu.n)to={t:null,n:0};else to={t:e.team,n:n-cu.n};
     if(to.t)lead[e.station]=to;else delete lead[e.station];
     bal[e.team]-=n;log.push({t:e.at,type:'spend',team:e.team,by:e.by,station:e.station,n,from,to,sc:counts(),hit:cu&&cu.t!==e.team?[cu.t]:[]})}}
+  /* debt: passing through a station the team cannot afford to take. All its coins (up to the lead) go into the station, the rest of the price is debt (the balance may go negative); the leader is paid the lead that is left, and 1 more goes to nobody. */
+  else if(e.type==='toll'&&started&&isT(e.team)&&ST[e.station]){
+   const cu=lead[e.station]||null;if(cu&&cu.t===e.team)continue;
+   const n0=cu?cu.n:0,b=bal[e.team];if(b>=n0+1)continue;
+   const put=Math.max(0,Math.min(b,n0)),n2=n0-put,owe=n2+1,to=cu&&n2>0?cu.t:null;
+   if(cu){if(n2>0)lead[e.station]={t:cu.t,n:n2};else delete lead[e.station]}
+   bal[e.team]-=put+owe;if(to)bal[to]+=n2;
+   log.push({t:e.at,type:'toll',team:e.team,by:e.by,station:e.station,put,owe,paidTo:to,paid:to?n2:0,from:cu?{t:cu.t,n:cu.n}:{t:null,n:0},to:cu&&n2>0?{t:cu.t,n:n2}:{t:null,n:0},sc:counts(),bal:copyBal()})}
   else if((e.type==='call'||e.type==='complete'||e.type==='fail')&&started&&isT(e.team)&&e.chal&&live[e.chal]){
    const t=e.team,c=ch[e.chal]||(ch[e.chal]={call:{}}),base={t:e.at,type:e.type,team:t,by:e.by,chal:e.chal,title:e.title};
    if(c[t])continue;
    if(e.type==='call'){const n=Math.floor(Number(e.n));if(c.call[t]==null&&n>=1){c.call[t]=n;log.push(Object.assign(base,{n}))}continue}
    if(e.type==='fail'){c[t]={s:'failed',gain:0};const gone=act.every(x=>c[x]&&c[x].s==='failed');log.push(Object.assign(base,{gone,nf:act.filter(x=>c[x]&&c[x].s==='failed').length,bal:copyBal()}));if(gone)shut(e.chal,e);continue}
    const o=richest(t),boost=BOOST**act.filter(x=>x!==t&&c[x]&&c[x].s==='failed').length,r=Number(e.reward)||0,k=e.kind,ob=bal[o],tb=bal[t];let g=0;const taken=[];
-   if(k==='steal'){for(const x of act)if(x!==t){const gx=Math.min(bal[x],Math.round(bal[x]*r*boost/100));bal[x]-=gx;g+=gx;if(gx>0)taken.push({t:x,n:gx})}}
-   else if(k==='multiplier')g=Math.round(bal[t]*r*boost/100);
+   if(k==='steal'){for(const x of act)if(x!==t){const gx=Math.max(0,Math.min(bal[x],Math.round(bal[x]*r*boost/100)));bal[x]-=gx;g+=gx;if(gx>0)taken.push({t:x,n:gx})}}
+   else if(k==='multiplier')g=Math.max(0,Math.round(bal[t]*r*boost/100));
    else if(k==='variable'){if(c.call[t]==null)continue;g=Math.round(c.call[t]*r*boost)}
    else g=Math.round(r*boost);
    bal[t]+=g;c[t]={s:'done',gain:g};
@@ -197,8 +206,17 @@ function renderPop(soft){const p=$('pop'),r=ST[S.sel];
   else if(bal<=0)h='<div class="mu" style="margin-top:8px">'+esc(tm.name)+' has no coins to spend. Ask the host to add some.</div>';
   else{let a=S.amt==null?((L&&L.t!==mt)?L.n+1:1):parseInt(S.amt,10);if(!(a>=1))a=1;if(a>max)a=max;
    h='<div class="mu" style="margin-top:8px">Add coins for <b>'+esc(tm.name)+'</b> &mdash; up to '+max+(max<need?' (your team has '+bal+' coins)':' to reach a lead of '+MAXLEAD)+'</div><div class="row"><input id="amt" type="number" inputmode="numeric" min="1" max="'+max+'" step="1" value="'+a+'" style="width:90px"><button class="pr" id="add">Add coins</button><button id="mx">Max ('+max+')</button></div><div class="mu" id="ps-msg"></div>'}}
+ h+=debtBox(L,mt);
  sp.innerHTML=h;
+ if($('dbt')){const id=r.id;arm($('dbt'),()=>toll(id))}
  if($('amt')){const max=Math.max(0,Math.min(needFor(mt,L),S.board.bal[mt]));$('amt').oninput=()=>{S.amt=$('amt').value};$('mx').onclick=()=>{S.amt=String(max);$('amt').value=max};$('add').onclick=()=>spend(r.id)}}
+function debtBox(L,mt){if(!debtOn()||RO()||!S.db||!S.board.started||!mt||(L&&L.t===mt))return '';
+ const bal=S.board.bal[mt],n0=L?L.n:0,price=n0+1;if(bal>=price)return '';
+ const put=Math.max(0,Math.min(bal,n0)),n2=n0-put,owe=n2+1,after=bal-put-owe,ow=L?esc(TC(L.t).name):'';
+ return '<div class="card" style="margin-top:8px"><b>Pass through on debt</b><div class="mu">Taking the lead here costs '+price+'. '+(put?'Your '+put+' coin'+(put===1?'':'s')+' go into the station first'+(L?', cutting '+ow+'\'s lead to '+n2:'')+'. ':'')+'You then owe '+owe+(L&&n2>0?': '+n2+' to '+ow+' and 1 to nobody':' to nobody')+'. Your balance goes to '+after+'. Do this only if you are passing through without claiming the station.</div><div class="row"><button class="pr" id="dbt">Pass through on debt</button></div></div>'}
+async function toll(id){
+ if(S.busy||!S.db||RO()||!S.board.started||!debtOn())return;const mt=myTeam();if(!mt)return;
+ S.busy=true;try{await S.db.collection(G()+'/events').add({type:'toll',team:mt,station:id,by:S.me,at:Date.now()})}catch(e){console.error(e)}S.busy=false}
 async function spend(id){
  if(S.busy||!S.db||RO()||!S.board.started)return;const mt=myTeam();if(!mt||!$('amt'))return;
  const L=S.board.lead[id],max=Math.max(0,Math.min(needFor(mt,L),S.board.bal[mt]));
@@ -280,7 +298,7 @@ const num=x=>{const n=Number(x);return isFinite(n)?n:0};
 const bmul=(c,t)=>{const st=S.board.ch[c.id];return st&&!st[t]?BOOST**ACT().filter(o=>o!==t&&st[o]&&st[o].s==='failed').length:1};
 const boosted=(c,t)=>bmul(c,t)>1;
 function est(c,t){const k=typeOf(c),m=bmul(c,t),r=num(c.reward),o=richOpp(t),b=S.board.bal,st=S.board.ch[c.id]||{call:{}};
- if(k==='steal')return ACT().reduce((a,x)=>x===t?a:a+Math.min(b[x],Math.round(b[x]*r*m/100)),0);if(k==='multiplier')return Math.round(b[t]*r*m/100);
+ if(k==='steal')return ACT().reduce((a,x)=>x===t?a:a+Math.max(0,Math.min(b[x],Math.round(b[x]*r*m/100))),0);if(k==='multiplier')return Math.max(0,Math.round(b[t]*r*m/100));
  if(k==='variable')return st.call&&st.call[t]!=null?Math.round(st.call[t]*r*m):null;return Math.round(r*m)}
 const fmt=x=>Math.round(x*100)/100;
 function rewardChip(c,mt){const k=typeOf(c),m=mt?bmul(c,mt):1,r=fmt(num(c.reward)*m);
@@ -361,10 +379,11 @@ function coinRows(){const out=[];let last=null;
   if(e.type==='spend'){
    if(last&&last.type==='spend'&&last.team===e.team&&last.station===e.station){last.n+=e.n;last.to=e.to;last.sc=e.sc;last.t=e.t;if(!last.bys.includes(e.by))last.bys.push(e.by);continue}
    last=Object.assign({},e,{bys:[e.by]});out.push(last)}
-  else{last=e;if(e.type==='resetStations')out.push(e)}}
+  else{last=e;if(e.type==='resetStations'||e.type==='toll')out.push(e)}}
  return out}
 function coinText(e){
  if(e.type==='resetStations')return '\u{1F9F9} <b>'+pname(e.by)+'</b> (host) reset all stations';
+ if(e.type==='toll')return '\u{1F6A7} <b>'+pname(e.by)+'</b> ('+tdot(e.team)+') passed through <b>'+sname(e.station)+'</b> on debt'+(e.put?': '+e.put+' coin'+(e.put===1?'':'s')+' placed, ':': ')+'owes <b>'+e.owe+'</b>'+(e.paid?' ('+e.paid+' to '+tdot(e.paidTo)+', 1 to nobody)':' (to nobody)')+' &mdash; '+leadTxt(e.to)+'<div class="mu" style="margin-top:2px">'+balTxt(e.bal)+'</div>';
  const names=e.bys.map(pname).join(', ');
  return '\u{1FA99} <b>'+names+'</b> ('+tdot(e.team)+') placed <b>'+e.n+'</b> coin'+(e.n===1?'':'s')+' at <b>'+sname(e.station)+'</b> &mdash; '+leadTxt(e.to)+'<div class="mu" style="margin-top:2px">'+scoreTxt(e.sc)+'</div>'}
 function chalRows(){const out=[];
@@ -483,7 +502,8 @@ function endUI(){const g=cur()||{},sel=$('endsel');
  $('end-dur').classList.toggle('hide',sel.value!=='duration');$('end-at').classList.toggle('hide',sel.value!=='time');
  if(document.activeElement!==$('pon'))$('pon').checked=pinkOn();
  const dis=!S.host||RO();['endsel','endh','endm','endat','ends'].forEach(i=>$(i).disabled=dis);
- $('pon').disabled=dis||!!S.board.started;$('ponm').textContent=S.board.started?'(fixed once the game has started)':''}
+ $('pon').disabled=dis||!!S.board.started;$('ponm').textContent=S.board.started?'(fixed once the game has started)':'';
+ if(document.activeElement!==$('don'))$('don').checked=debtOn();$('don').disabled=dis||!!S.board.started;$('donm').textContent=S.board.started?'(fixed once the game has started)':''}
 ['endsel','endh','endm','endat'].forEach(i=>$(i).addEventListener('input',()=>{endDirty=true}));
 $('endsel').onchange=()=>{endDirty=true;$('end-dur').classList.toggle('hide',$('endsel').value!=='duration');$('end-at').classList.toggle('hide',$('endsel').value!=='time')};
 $('ends').onclick=()=>{if(!S.db||!S.gid||!S.host||RO())return;const mode=$('endsel').value,msg=$('endmsg');let upd={endMode:mode};
@@ -491,6 +511,7 @@ $('ends').onclick=()=>{if(!S.db||!S.gid||!S.host||RO())return;const mode=$('ends
   const g=cur();if(g&&g.startedAt&&g.startedAt+mn*60000<=Date.now()){msg.textContent='That is already in the past.';return}}
  else if(mode==='time'){const t=$('endat').value?new Date($('endat').value).getTime():NaN;if(!(t>Date.now())){msg.textContent='Pick a date and time in the future.';return}upd.endAt=t}
  S.db.doc('games/'+S.gid).update(upd).then(()=>{endDirty=false;msg.textContent=mode?'Saved.':'Saved: you end the game yourself.';endUI()}).catch(e=>{console.error(e);msg.textContent='Could not save.'})};
+$('don').onchange=()=>{if(!S.db||!S.gid||!S.host||RO()||S.board.started){endUI();return}S.db.doc('games/'+S.gid).update({debtOn:$('don').checked}).catch(e=>console.error(e))};
 $('pon').onchange=()=>{if(!S.db||!S.gid||!S.host||RO()||S.board.started){endUI();return}S.db.doc('games/'+S.gid).update({pinkOn:$('pon').checked}).catch(e=>console.error(e))};
 /* ---- share results (text) ---- */
 function resultStats(log0,res0){const b=S.board,st={};b.act.forEach(k=>st[k]={done:0,tried:0,earned:0});let lc=0,ldr=null;
@@ -499,7 +520,7 @@ function resultStats(log0,res0){const b=S.board,st={};b.act.forEach(k=>st[k]={do
   else if(x.type==='fail'&&t)t.tried++;
   else if(x.type==='pinkdone'&&t)t.earned+=x.gain||0;
   /* lead change: the team ahead on stations changes. The first lead counts; a tie keeps the last leader, so A>tie>A is nothing and A>tie>B is one */
-  else if(x.type==='spend'&&x.sc){const v=Object.keys(x.sc).map(k=>[k,x.sc[k]]).sort((p,q)=>q[1]-p[1]);
+  else if((x.type==='spend'||x.type==='toll')&&x.sc){const v=Object.keys(x.sc).map(k=>[k,x.sc[k]]).sort((p,q)=>q[1]-p[1]);
    if(v.length&&v[0][1]>0&&(v.length<2||v[0][1]>v[1][1])&&v[0][0]!==ldr){ldr=v[0][0];lc++}}}
  /* ending level on stations: the tiebreaker (the recorded winner) decides whether the lead changed hands at the end */
  const w=(res0||(cur()||{}).result||{}).winner;if(ldr&&w&&w!=='draw'&&w!==ldr)lc++;
