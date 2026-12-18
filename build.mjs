@@ -41,6 +41,11 @@ for (const k of ['rail-rush', 'area-claiming', 'ticket-to-ride']) {
     if (s.split('/*__RULES__*/""').length !== 2) throw new Error('rail-rush RULES placeholder missing');
     s = s.replace('/*__RULES__*/""', () => JSON.stringify(RULES['rail-rush'].html).replace(/<\//g, '<\\/'));
   }
+  if (k === 'area-claiming') {
+    for (const ph of ['/*__LEAFLET_CSS__*/', '/*__LEAFLET_JS__*/']) if (s.split(ph).length !== 2) throw new Error('area-claiming ' + ph + ' placeholder missing');
+    s = s.replace('/*__LEAFLET_CSS__*/', () => rd('vendor/leaflet/leaflet.css'));
+    s = s.replace('/*__LEAFLET_JS__*/', () => rd('vendor/leaflet/leaflet.js').replace(/<\//g, '<\\/'));
+  }
   const i = s.toLowerCase().indexOf('<head>') + '<head>'.length;
   games[k] = s.slice(0, i) + SHIM + s.slice(i);
 }

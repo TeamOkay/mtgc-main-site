@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Area Claiming</title>
 <style>
+/*__LEAFLET_CSS__*/
 :root{--bg:#f6f4ef;--card:#fff;--ink:#1d1d1f;--mut:#6b6b70;--line:#dcd8cf;--acc:#2f6fed;--neutral:#c9c5bb;--star:#e0a100;--warn:#fff3d6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17171a;--card:#232327;--ink:#f0f0f2;--mut:#9a9aa2;--line:#37373d;--neutral:#4a4a52;--acc:#6b9bff;--warn:#4a3b12}}
 :root[data-theme="dark"]{--bg:#17171a;--card:#232327;--ink:#f0f0f2;--mut:#9a9aa2;--line:#37373d;--neutral:#4a4a52;--acc:#6b9bff;--warn:#4a3b12}
@@ -35,12 +36,14 @@ select.decl{width:auto;max-width:100%;background:var(--acc);color:#fff;border-co
 select.decl option{color:#000;background:#fff}
 .f{display:grid;gap:8px}
 .hide{display:none!important}
-#mapwrap{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden;height:min(62vh,560px);touch-action:none}
-#svg{width:100%;height:100%;display:block;cursor:grab}
-#svg path{stroke:var(--ink);stroke-width:1;vector-effect:non-scaling-stroke;stroke-opacity:.55;cursor:pointer}
-#svg path.sel{stroke-width:3;stroke-opacity:1}
-#svg path.locked{stroke-width:5;stroke-opacity:1}
-#pop{position:absolute;left:10px;bottom:10px;right:10px;max-width:340px}
+#mapwrap{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden;height:min(62vh,560px)}
+#lmap{width:100%;height:100%;background:var(--card)}
+#mapwrap .leaflet-container{font:inherit;background:var(--card)}
+#mapwrap path.leaflet-interactive{cursor:pointer}
+.fm span{display:flex;width:28px;height:28px;border-radius:50%;align-items:center;justify-content:center;border:2px solid #fff;color:#fff;font-size:16px;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}}
+:root[data-theme="dark"] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
+#pop{z-index:1200;position:absolute;left:10px;bottom:10px;right:10px;max-width:340px}
 .lb{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
 .chip{display:flex;gap:6px;align-items:center;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
@@ -74,8 +77,8 @@ select.decl option{color:#000;background:#fff}
   <section id="t-log" class="hide"><nav class="sub" id="lognav"></nav><div id="logbody"></div></section>
   <section id="t-map" class="hide">
     <div class="lb" id="lb"></div>
-    <div id="mapwrap"><svg id="svg"></svg><div id="pop" class="card hide"></div></div>
-    <div id="mapmsg" class="mut" style="margin-top:8px"></div>
+    <div id="mapwrap"><div id="lmap"></div><div id="pop" class="card hide"></div></div>
+    <div id="mapmsg" class="mut" style="margin-top:8px"></div><div id="tilemsg" class="mut"></div>
   </section>
   <section id="t-host" class="hide">
     <div class="card"><h3>Access</h3><div class="mut" id="acc-st"></div><label class="row" style="gap:8px"><input type="checkbox" id="acc-spec" style="width:auto"> Allow spectators</label><div class="mut">With spectators on, anyone can watch and the password is only needed to join a team. With it off, the password is needed to open the game at all.</div><div class="row"><button class="b" id="acc-pw">Change password</button><span class="mut" id="acc-msg"></span></div></div>
@@ -90,6 +93,7 @@ select.decl option{color:#000;background:#fff}
       <div class="f"><div class="row"><label style="width:260px">Battle prep period (minutes)</label><input id="prep" type="number" min="0" style="width:90px"></div>
       <div class="row"><label style="width:260px">Min. ratio of bordering regions to declare a battle (0–1)</label><input id="rat" type="number" min="0" max="1" step="0.05" style="width:90px"></div>
       <div class="row"><label style="width:260px">Bonus points for the team holding the most area (0 = off)</label><input id="bon" type="number" min="0" step="0.5" style="width:90px"></div>
+      <div class="row"><label style="width:260px">Show a street map behind the regions</label><input id="smap" type="checkbox" style="width:auto"></div>
       <div class="mut">Score = regions + the bonus for the team with the largest total area. Ties on score go to the larger area.</div>
       <div class="row"><button class="b p" id="prepgo">Save settings</button></div></div></div>
     <div class="card"><h3>Add battle</h3>
@@ -107,6 +111,7 @@ select.decl option{color:#000;background:#fff}
 </main>
 <div id="modal" class="ov hide"></div>
 <div id="dlg" class="ov hide" style="z-index:60"></div>
+<script>/*__LEAFLET_JS__*/</script>
 <script>
 const COLORS=['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#46c2c9','#f032e6','#9a6324','#808000','#000075'];
 const S={me:null,isHost:false,deck:[],battleCat:[],fights:[],claims:{},players:{},priv:{hand:[],done:[],stars:0,earned:{},undo:[]},regions:[],tab:'chal',sub:'hand',sel:null,edit:null,bedit:null,prepMin:10,minRatio:0.4,log:[],lsub:'game',hands:{},trades:[],adj:{},tPl:'',tGive:null,tTake:null,db:null,raw:null,gid:null,game:null,members:new Set(),teams:{}};
@@ -167,7 +172,7 @@ async function init(){
   list('deck','deck',()=>{S.deckOk=1;S.deck.sort((a,b)=>(a.order||0)-(b.order||0));renderAll()});
   list('battles','battleCat',()=>{S.battleCat.sort((a,b)=>(a.order||0)-(b.order||0));renderBattleCat()});
   list('fights','fights',()=>{S.fights.sort((a,b)=>b.at-a.at);S.fights.forEach(normalizeFight);renderFights();if(RO())renderBanner();renderLog()});
-  db.doc('settings/game').onSnapshot(d=>{const x=d.exists?d.data():{};S.prepMin=x.prepMin!=null?x.prepMin:10;S.minRatio=x.minRatio!=null?x.minRatio:0.4;S.areaBonus=Math.max(0,Number(x.areaBonus)||0);$('prepv').textContent=S.prepMin;$('ratv').textContent=S.minRatio;[['prep',S.prepMin],['rat',S.minRatio],['bon',S.areaBonus]].forEach(([i,v])=>{if(document.activeElement!==$(i))$(i).value=v});renderBattles();renderPop();renderPower();renderLb()},err);
+  db.doc('settings/game').onSnapshot(d=>{const x=d.exists?d.data():{};S.prepMin=x.prepMin!=null?x.prepMin:10;S.minRatio=x.minRatio!=null?x.minRatio:0.4;S.areaBonus=Math.max(0,Number(x.areaBonus)||0);S.streetMap=x.streetMap!==false;$('smap').checked=S.streetMap;applyStreet();$('prepv').textContent=S.prepMin;$('ratv').textContent=S.minRatio;[['prep',S.prepMin],['rat',S.minRatio],['bon',S.areaBonus]].forEach(([i,v])=>{if(document.activeElement!==$(i))$(i).value=v});renderBattles();renderPop();renderPower();renderLb()},err);
   db.collection('claims').onSnapshot(q=>{S.claims={};q.docs.forEach(d=>S.claims[d.id]=d.data());renderMapColors();renderLb();if(RO())renderBanner();renderPop();renderBattles();renderPower();renderTeams()},err);
   db.collection('players').onSnapshot(q=>{S.players={};q.docs.forEach(d=>S.players[d.id]=d.data());
     if(!S.landed){S.landed=1;if(!myP().team&&S.tab==='chal'){S.tab='teams';showTabs()}}
@@ -204,7 +209,7 @@ function showTabs(){
   renderNav();
   ['chal','battle','map','teams','power','log','host'].forEach(k=>$('t-'+k).classList.toggle('hide',k!==S.tab));
   ['hand','done','all'].forEach(k=>$('s-'+k).classList.toggle('hide',k!==S.sub));
-  if(S.tab==='map')buildMap();
+  if(S.tab==='map')showMap();
   if(S.tab==='log')renderLog();
 }
 
@@ -265,7 +270,7 @@ $('bulkgo').onclick=async()=>{
   for(const l of lines){const [t,d,r]=l.split('|').map(s=>s.trim());if(!t)continue;await S.db.doc('deck/'+uid()).set({title:t,description:d||'',reward:parseReward(r),order:n++})}
   $('bulk').value='';
 };
-$('prepgo').onclick=()=>S.db.doc('settings/game').set({prepMin:Math.max(0,Number($('prep').value)||0),minRatio:Math.min(1,Math.max(0,Number($('rat').value)||0)),areaBonus:Math.max(0,Number($('bon').value)||0)});
+$('prepgo').onclick=()=>S.db.doc('settings/game').set({prepMin:Math.max(0,Number($('prep').value)||0),minRatio:Math.min(1,Math.max(0,Number($('rat').value)||0)),areaBonus:Math.max(0,Number($('bon').value)||0),streetMap:$('smap').checked});
 $('addb').onclick=async()=>{
   const t=$('bt').value.trim();if(!t)return;const o={title:t,description:$('bd').value.trim(),type:$('bty').value};
   if(S.bedit){await S.db.doc('battles/'+S.bedit).update(o)}else{o.order=Date.now();await S.db.doc('battles/'+uid()).set(o)}
@@ -409,31 +414,61 @@ function renderHostRegions(){
 }
 
 /* ---------- map ---------- */
-let VB=null,BASE=null,K=1;
-const P=p=>[p[0]*K,-p[1]];
 function areaM2(r){const R=6371008.8,d=Math.PI/180;let s=0;for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length];s+=(b[0]-a[0])*d*(2+Math.sin(a[1]*d)+Math.sin(b[1]*d))}return Math.abs(s*R*R/2)}
 const fmtArea=m=>m>=1e6?(m/1e6).toFixed(2)+' km²':Math.round(m).toLocaleString()+' m²';
+/* Tile source: change url/attr/maxZoom to switch provider (Stadia, MapTiler...: put the key in the URL). */
+const TILES={url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',attr:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',maxZoom:19};
+let LM=null,TL=null,MK=null,LAY={},needFit=true,tileErr=0;
+const llr=g=>g.map(q=>[q[1],q[0]]);
+const cv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim()||'#999';
+const streetOn=()=>S.streetMap!==false;
+function initMap(){
+  if(LM||typeof L==='undefined')return;
+  LM=L.map('lmap',{zoomSnap:.25,attributionControl:true});
+  LM.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+  LM.setView([0,0],2);MK=L.layerGroup().addTo(LM);
+  TL=L.tileLayer(TILES.url,{attribution:TILES.attr,maxZoom:TILES.maxZoom,maxNativeZoom:TILES.maxZoom});
+  TL.on('tileerror',()=>{if(++tileErr>=3)$('tilemsg').textContent='The street map could not load (poor signal?). The regions still work.'});
+  TL.on('tileload',()=>{if(tileErr){tileErr=0;$('tilemsg').textContent=''}});
+  applyStreet();
+  const rc=()=>renderMapColors();
+  try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',rc)}catch(e){}
+  new MutationObserver(rc).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}
+function applyStreet(){
+  if(!LM||!TL)return;
+  if(streetOn()){if(!LM.hasLayer(TL))TL.addTo(LM)}else{if(LM.hasLayer(TL))LM.removeLayer(TL);tileErr=0;$('tilemsg').textContent=''}
+  renderMapColors();
+}
+function fitMap(){
+  const ls=Object.values(LAY);if(!LM||!ls.length||!$('lmap').offsetWidth)return;
+  LM.invalidateSize();LM.fitBounds(L.featureGroup(ls).getBounds(),{padding:[12,12]});needFit=false;
+}
+function showMap(){if(!LM)return buildMap();LM.invalidateSize();if(needFit)fitMap()}
 function buildMap(){
-  const svg=$('svg');
-  if(!S.regions.length){svg.innerHTML='';$('mapmsg').textContent='No map loaded yet — the host needs to upload a KML file.';return}
+  if(!S.regions.length){Object.values(LAY).forEach(l=>l.remove());LAY={};$('mapmsg').textContent='No map loaded yet — the host needs to upload a KML file.';return}
+  initMap();
+  if(!LM){$('mapmsg').textContent='The map library did not load.';return}
   $('mapmsg').textContent='Click a region to see its area and claim it. Drag to pan, scroll/pinch to zoom. ⚔ = battle declared · thick border = locked.';
-  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,n=0,sl=0;
-  S.regions.forEach(r=>r.polys.forEach(p=>p.o.forEach(q=>{sl+=q[1];n++})));
-  K=Math.cos(sl/n*Math.PI/180);
-  S.regions.forEach(r=>r.polys.forEach(p=>p.o.forEach(q=>{const z=P(q);x0=Math.min(x0,z[0]);x1=Math.max(x1,z[0]);y0=Math.min(y0,z[1]);y1=Math.max(y1,z[1])})));
-  const pad=Math.max(x1-x0,y1-y0)*.03;BASE=[x0-pad,y0-pad,x1-x0+2*pad,y1-y0+2*pad];VB=VB||BASE.slice();
-  svg.setAttribute('viewBox',VB.join(' '));svg.setAttribute('preserveAspectRatio','xMidYMid meet');
-  svg.innerHTML=S.regions.map(r=>`<path data-id="${r.id}" fill-rule="evenodd" d="${r.polys.flatMap(p=>[p.o,...p.h]).map(g=>'M'+g.map(q=>P(q).join(',')).join('L')+'Z').join('')}"/>`).join('')+'<g id="mk" style="pointer-events:none"></g>';
-  svg.querySelectorAll('path').forEach(p=>p.onclick=()=>{if(moved)return;S.sel=p.dataset.id;renderMapColors();renderPop()});
+  Object.values(LAY).forEach(l=>l.remove());LAY={};
+  S.regions.forEach(r=>{
+    const pl=L.polygon(r.polys.map(p=>[llr(p.o),...p.h.map(llr)]),{weight:1,smoothFactor:.5,bubblingMouseEvents:false}).addTo(LM);
+    pl.on('click',()=>{S.sel=r.id;renderMapColors();renderPop()});
+    if(pl._path)pl._path.setAttribute('data-id',r.id);
+    LAY[r.id]=pl});
+  needFit=true;fitMap();
   renderMapColors();renderLb();renderMarkers();
 }
 function renderMapColors(){
-  $('svg').querySelectorAll('path').forEach(p=>{const c=S.claims[p.dataset.id];p.style.fill=c?TCOL(c.by):'var(--neutral)';p.classList.toggle('sel',p.dataset.id===S.sel);p.classList.toggle('locked',!!(c&&c.locked))});
+  const st=streetOn(),ink=cv('--ink'),neu=cv('--neutral');
+  Object.entries(LAY).forEach(([id,pl])=>{const c=S.claims[id],sel=id===S.sel,lk=!!(c&&c.locked);
+    pl.setStyle({fillColor:c?TCOL(c.by):neu,fillOpacity:st?(c?.55:.2):1,color:ink,weight:lk?5:sel?3:1,opacity:lk||sel?1:.55});
+    if(sel)pl.bringToFront()});
 }
 function renderMarkers(){
-  const g=$('mk');if(!g||!BASE)return;const fs=Math.max(BASE[2],BASE[3])/24;
-  g.innerHTML=openFights().map(f=>{const r=S.regions.find(x=>x.id===f.region);if(!r)return'';const [x,y]=P(r.c),live=Date.now()>=f.at+f.prepMs;
-    return `<g transform="translate(${x},${y})"><circle r="${fs*.7}" fill="${live?'#c0392b':'#e0a100'}" stroke="#fff" stroke-width="${fs*.08}"/><text text-anchor="middle" dominant-baseline="central" font-size="${fs}" fill="#fff">⚔</text></g>`}).join('');
+  if(!MK)return;MK.clearLayers();
+  openFights().forEach(f=>{const r=S.regions.find(x=>x.id===f.region);if(!r)return;const live=Date.now()>=f.at+f.prepMs;
+    L.marker([r.c[1],r.c[0]],{interactive:false,keyboard:false,icon:L.divIcon({className:'fm',iconSize:[28,28],html:`<span style="background:${live?'#c0392b':'#e0a100'}">⚔</span>`})}).addTo(MK)});
 }
 function renderPop(){
   const r=S.regions.find(x=>x.id===S.sel),pop=$('pop');
@@ -474,26 +509,6 @@ function renderLb(){
   const rk=rankRows(baseRows(),S.areaBonus),by={};rk.rows.forEach(r=>by[r.id]=r);
   $('lb').innerHTML=teamList().map(t=>{const r=by[t.id]||{regions:0,area:0,score:0};return `<span class="chip"><span class="dot" style="background:${esc(t.color)}"></span>${esc(t.name)} · ${S.areaBonus>0?fmtN(r.score)+' pts · ':''}${r.regions} regions · ${fmtArea(r.area)} · ★ ${(S.hands[t.id]||{}).stars||0}</span>`}).join('');
 }
-/* pan / zoom */
-let drag=null,moved=false;
-const svgEl=$('svg');
-function setVB(){svgEl.setAttribute('viewBox',VB.join(' '))}
-function zoom(f,cx,cy){if(!VB)return;const r=svgEl.getBoundingClientRect(),s=Math.max(VB[2]/r.width,VB[3]/r.height);
-  const ox=(r.width-VB[2]/s)/2,oy=(r.height-VB[3]/s)/2;
-  const px=VB[0]+(cx-r.left-ox)*s,py=VB[1]+(cy-r.top-oy)*s;
-  VB=[px-(px-VB[0])*f,py-(py-VB[1])*f,VB[2]*f,VB[3]*f];setVB()}
-svgEl.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});
-const ptrs=new Map();let pd=0;
-svgEl.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved=false;drag=[e.clientX,e.clientY];if(ptrs.size===2){const [a,b]=[...ptrs.values()];pd=Math.hypot(a[0]-b[0],a[1]-b[1])}});
-svgEl.addEventListener('pointermove',e=>{
-  if(!ptrs.has(e.pointerId)||!VB)return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);
-  if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd){zoom(pd/d,(a[0]+b[0])/2,(a[1]+b[1])/2)}pd=d;moved=true;return}
-  const dx=e.clientX-drag[0],dy=e.clientY-drag[1];if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(!moved)return;
-  const r=svgEl.getBoundingClientRect(),s=Math.max(VB[2]/r.width,VB[3]/r.height);
-  VB[0]-=dx*s;VB[1]-=dy*s;drag=[e.clientX,e.clientY];setVB()});
-const up=e=>{ptrs.delete(e.pointerId);pd=0;setTimeout(()=>{if(!ptrs.size)moved=false},0)};
-svgEl.addEventListener('pointerup',up);svgEl.addEventListener('pointercancel',up);
-
 /* ---------- battles ---------- */
 const BATTLE_MS=15*60000,FIN=new Set();
 const gEnd=()=>S.fights.reduce((m,f)=>f.status==='cancelled'?m:Math.max(m,f.at+f.prepMs+BATTLE_MS),0);
